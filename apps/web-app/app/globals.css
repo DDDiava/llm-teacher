@@ -1,0 +1,203 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #f7f4ed;
+  color: #0f172a;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at top, rgba(56, 189, 248, 0.16), transparent 28%),
+    radial-gradient(circle at right, rgba(250, 204, 21, 0.12), transparent 22%),
+    linear-gradient(180deg, rgba(248, 250, 252, 0.96), rgba(247, 244, 237, 0.98));
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(14, 165, 233, 0.18);
+}
+
+.reader-markdown {
+  color: #334155;
+}
+
+.reader-markdown > :first-child {
+  margin-top: 0;
+}
+
+.reader-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.reader-markdown h1,
+.reader-markdown h2,
+.reader-markdown h3,
+.reader-markdown h4,
+.reader-markdown h5,
+.reader-markdown h6 {
+  margin: 2rem 0 0;
+  color: #0f172a;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.45;
+}
+
+.reader-markdown h1 {
+  font-size: 1.875rem;
+}
+
+.reader-markdown h2 {
+  font-size: 1.5rem;
+}
+
+.reader-markdown h3 {
+  font-size: 1.25rem;
+}
+
+.reader-markdown h4,
+.reader-markdown h5,
+.reader-markdown h6 {
+  font-size: 1.125rem;
+}
+
+.reader-markdown p,
+.reader-markdown ul,
+.reader-markdown ol,
+.reader-markdown blockquote,
+.reader-markdown pre,
+.reader-markdown table,
+.reader-markdown hr {
+  margin: 1.25rem 0 0;
+}
+
+.reader-markdown p,
+.reader-markdown li {
+  font-size: 1.0625rem;
+  line-height: 1.95;
+  color: #334155;
+}
+
+.reader-markdown ul,
+.reader-markdown ol {
+  padding-left: 1.5rem;
+}
+
+.reader-markdown ul {
+  list-style: disc;
+}
+
+.reader-markdown ol {
+  list-style: decimal;
+}
+
+.reader-markdown li + li {
+  margin-top: 0.5rem;
+}
+
+.reader-markdown strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.reader-markdown em {
+  font-style: italic;
+}
+
+.reader-markdown a {
+  color: #0369a1;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.reader-markdown code {
+  border-radius: 0.5rem;
+  background: rgba(226, 232, 240, 0.7);
+  padding: 0.12rem 0.4rem;
+  font-size: 0.95em;
+}
+
+.reader-markdown pre {
+  overflow-x: auto;
+  border-radius: 1rem;
+  background: #0f172a;
+  padding: 1rem 1.125rem;
+  color: #e2e8f0;
+}
+
+.reader-markdown pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.reader-markdown blockquote {
+  border-left: 4px solid #cbd5e1;
+  border-radius: 0 1rem 1rem 0;
+  background: rgba(248, 250, 252, 0.9);
+  padding: 1rem 1.25rem;
+}
+
+.reader-markdown hr {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.reader-markdown table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.reader-markdown thead {
+  background: rgba(248, 250, 252, 0.95);
+}
+
+.reader-markdown th,
+.reader-markdown td {
+  border: 1px solid #e2e8f0;
+  padding: 0.85rem 0.95rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.reader-markdown th {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.reader-markdown td {
+  color: #334155;
+}
+
+.reader-markdown img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 1rem;
+}

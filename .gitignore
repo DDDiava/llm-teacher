@@ -1,0 +1,37 @@
+# Environment
+.env
+.env.*.local
+
+# Node.js
+node_modules/
+.next/
+out/
+dist/
+coverage/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.github/**
+.logs/**
+.trellis/**
+apps/teacher-api/app/data/**
+.tmp_browser_check/**
+apps/teacher-api/teacher_api.egg-info/**
+services/knowledge-worker/knowledge_worker.egg-info/**
+.tmp_run_ingestion.py
+.tmp-buildweb.log
+.tmp-ingest-smoke.txt
+AGENTS.md
+build-web.log

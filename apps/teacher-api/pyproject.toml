@@ -1,0 +1,19 @@
+[project]
+name = "teacher-api"
+version = "0.1.0"
+description = "FastAPI backend for the llm-teacher teaching workspace"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.32.0",
+  "pydantic>=2.10.0",
+  "python-dotenv>=1.0.1",
+  "python-multipart>=0.0.9",
+  "httpx>=0.28.1",
+  "pymupdf4llm>=0.3.4",
+  "python-docx>=1.1.2"
+]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"

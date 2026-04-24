@@ -1,0 +1,21 @@
+{
+  "name": "llm-teacher",
+  "private": true,
+  "workspaces": [
+    "apps/web-app"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace @llm-teacher/web-app run dev",
+    "build:web": "npm --workspace @llm-teacher/web-app run build",
+    "lint:web": "npm --workspace @llm-teacher/web-app run lint",
+    "typecheck:web": "npm --workspace @llm-teacher/web-app run typecheck"
+  },
+  "dependencies": {
+    "@types/three": "^0.184.0",
+    "d3-force": "^3.0.0",
+    "react-force-graph-2d": "^1.29.1",
+    "react-force-graph-3d": "^1.29.1",
+    "three": "^0.184.0",
+    "three-spritetext": "^1.10.0"
+  }
+}
