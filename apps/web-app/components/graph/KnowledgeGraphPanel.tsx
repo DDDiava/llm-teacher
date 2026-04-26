@@ -94,7 +94,7 @@ export function KnowledgeGraphPanel({
             <div className="p-3 bg-white/80 backdrop-blur-md rounded-xl border border-slate-200 shadow-lg flex items-start gap-3 max-w-sm">
               <Info className="w-4 h-4 text-sky-500 mt-0.5 shrink-0" />
               <div className="text-xs text-slate-700 leading-relaxed">
-                <p>鼠标左键拖拽旋转视角，滚轮缩放，单击节点可将其锁定为<strong className="text-sky-600">讲解焦点</strong>，数字人将在黑板给您详细解析。</p>
+                <p>鼠标左键拖拽旋转视角，滚轮缩放；拉近到一定距离后会显示全部节点文字，单击节点可将其锁定为<strong className="text-sky-600">讲解焦点</strong>。</p>
               </div>
             </div>
           </div>

@@ -35,3 +35,5 @@ services/knowledge-worker/knowledge_worker.egg-info/**
 .tmp-ingest-smoke.txt
 AGENTS.md
 build-web.log
+save.js
+apps/web-app/tsconfig.tsbuildinfo

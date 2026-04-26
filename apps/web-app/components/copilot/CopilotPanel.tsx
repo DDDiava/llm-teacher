@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { useCopilotAdditionalInstructions, useCopilotChatInternal, useCopilotReadable } from "@copilotkit/react-core";
-import { AlertCircle, Bot, Check, Copy, Loader2, RefreshCcw, SendHorizonal, Sparkles } from "lucide-react";
+import { AlertCircle, Bot, Check, Copy, Loader2, Network, PlusCircle, RefreshCcw, SendHorizonal, Sparkles } from "lucide-react";
+import Link from "next/link";
+import type { Route } from "next";
 
 import { PanelShell } from "@/components/common/PanelShell";
 import type { AvatarVoiceInputRequest } from "@/types/avatar";
+import type { KnowledgeGraphNode, KnowledgeGraphNodeCreateRequest, KnowledgeGraphNodeCreateResponse, KnowledgeGraphNodeType } from "@/types/graph";
 import type { EvidenceRecord, TeachingMode } from "@/types/teaching";
 
 interface CopilotPanelProps {
@@ -17,6 +20,7 @@ interface CopilotPanelProps {
   activeNodeId?: string;
   activeNodeLabel?: string;
   activeNodeSummary?: string;
+  graphNodes: KnowledgeGraphNode[];
   teachingMode: TeachingMode;
   blackboardNotes: string[];
   evidenceItems: EvidenceRecord[];
@@ -28,6 +32,7 @@ interface CopilotPanelProps {
   onFocusNodeIds?: (nodeIds: string[]) => void;
   onOpenEvidenceIds?: (evidenceIds: string[]) => void;
   onAppendBlackboardNotes?: (notes: string[]) => void;
+  onAddGraphNode?: (payload: KnowledgeGraphNodeCreateRequest) => Promise<KnowledgeGraphNodeCreateResponse>;
 }
 
 interface LocalChatMessage {
@@ -42,6 +47,14 @@ interface RuntimeToolCallDescriptor {
   name: string;
 }
 
+interface CitationTarget {
+  nodeId: string;
+  nodeLabel: string;
+  nodeType: KnowledgeGraphNodeType;
+  evidenceId: string;
+  evidenceTitle: string;
+}
+
 interface QuickAction {
   label: string;
   prompt: string;
@@ -54,13 +67,15 @@ const RUNTIME_TOOL_LABELS: Record<string, string> = {
   openEvidenceCard: "打开证据卡",
   appendBlackboardNote: "补充黑板要点",
   switchGraphLayout: "切换图谱布局",
+  addKnowledgeGraphNode: "新增图谱节点",
 };
 
 type DemoActionDescriptor =
   | { kind: "set-mode"; label: string; mode: TeachingMode }
   | { kind: "focus-node"; label: string; nodeIds: string[] }
   | { kind: "open-evidence"; label: string; evidenceIds: string[] }
-  | { kind: "append-blackboard"; label: string; notes: string[] };
+  | { kind: "append-blackboard"; label: string; notes: string[] }
+  | { kind: "add-node"; label: string; payload: KnowledgeGraphNodeCreateRequest };
 
 const TEACHING_MODE_LABELS: Record<TeachingMode, string> = {
   explain: "概念讲解",
@@ -160,6 +175,45 @@ function getRuntimeToolCalls(message: unknown): RuntimeToolCallDescriptor[] {
   });
 }
 
+function graphNodeHref(nodeId: string) {
+  const params = new URLSearchParams({
+    nodeId,
+    highlight: nodeId,
+    depth: "3",
+  });
+  return `/graph?${params.toString()}`;
+}
+
+function buildCitationTargets(evidenceItems: EvidenceRecord[], graphNodes: KnowledgeGraphNode[]) {
+  const nodesById = new Map(graphNodes.map((node) => [node.id, node]));
+  const seen = new Set<string>();
+  const targets: CitationTarget[] = [];
+
+  for (const evidence of evidenceItems) {
+    for (const nodeId of evidence.relatedNodeIds) {
+      const node = nodesById.get(nodeId);
+      if (!node || node.type === "course" || node.type === "chapter" || seen.has(node.id)) {
+        continue;
+      }
+
+      targets.push({
+        nodeId: node.id,
+        nodeLabel: node.label,
+        nodeType: node.type,
+        evidenceId: evidence.id,
+        evidenceTitle: evidence.title,
+      });
+      seen.add(node.id);
+
+      if (targets.length >= 6) {
+        return targets;
+      }
+    }
+  }
+
+  return targets;
+}
+
 function buildDemoReply({
   prompt,
   courseName,
@@ -198,7 +252,22 @@ function buildDemoReply({
     `当前焦点：${focusLabel}｜章节：${chapterName}｜教学模式：${TEACHING_MODE_LABELS[teachingMode]}。`,
   ];
 
-  if (/例|example|案例|举例/.test(normalizedPrompt)) {
+  if (/新增|添加|加入.*节点|add.*node|graph node/.test(normalizedPrompt)) {
+    const label = `${focusLabel}：补充说明`;
+    sections.push(`我可以把“${label}”作为补充知识点挂到当前焦点下面。点击动作按钮后会写入当前知识图谱。`);
+    actions.push({
+      kind: "add-node",
+      label: `添加节点：${label}`,
+      payload: {
+        label,
+        summary: `由课堂助教根据当前对话补充：${focusLabel} 的讲解延伸。`,
+        type: "knowledge",
+        parentNodeId: activeNodeId,
+        relationType: "related_knowledge",
+        evidenceIds: topEvidence[0] ? [topEvidence[0].id] : [],
+      },
+    });
+  } else if (/例|example|案例|举例/.test(normalizedPrompt)) {
     sections.push(
       `如果你现在要把 ${focusLabel} 讲得更落地，建议采用“定义 → 最小例子 → 与易混点对比 → 学生复述”四步节奏。`,
     );
@@ -299,6 +368,38 @@ function MessageBubble({ role, content }: { role: "assistant" | "user"; content:
           </button>
         </div>
         <p className="whitespace-pre-wrap">{content}</p>
+      </div>
+    </div>
+  );
+}
+
+function CitationButtons({
+  targets,
+  onFocusNodeIds,
+}: {
+  targets: CitationTarget[];
+  onFocusNodeIds?: (nodeIds: string[]) => void;
+}) {
+  if (targets.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-2 pl-2">
+      <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-400">相关引用</p>
+      <div className="flex flex-wrap gap-2">
+        {targets.map((target) => (
+          <Link
+            key={`${target.evidenceId}-${target.nodeId}`}
+            href={graphNodeHref(target.nodeId) as Route}
+            onClick={() => onFocusNodeIds?.([target.nodeId])}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-[11px] font-medium text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-sky-100"
+            title={`${target.evidenceTitle} -> ${target.nodeLabel}`}
+          >
+            <Network className="size-3.5 shrink-0" />
+            <span className="truncate">图谱：{target.nodeLabel}</span>
+          </Link>
+        ))}
       </div>
     </div>
   );
@@ -461,13 +562,17 @@ function ChatComposer({
 function RuntimeConversation({
   suggestions,
   quickActions,
+  citationTargets,
   voiceInputRequest,
   onVoiceInputHandled,
+  onFocusNodeIds,
 }: {
   suggestions: string[];
   quickActions: QuickAction[];
+  citationTargets: CitationTarget[];
   voiceInputRequest?: AvatarVoiceInputRequest | null;
   onVoiceInputHandled?: (requestId: string) => void;
+  onFocusNodeIds?: (nodeIds: string[]) => void;
 }) {
   const { messages: rawMessages, sendMessage, reloadMessages, stopGeneration, reset, isLoading, isAvailable } = useCopilotChatInternal({
     suggestions: "manual",
@@ -622,6 +727,9 @@ function RuntimeConversation({
                     content={textContent}
                   />
                 ) : null}
+                {messageRole === "assistant" && hasTextContent ? (
+                  <CitationButtons targets={citationTargets} onFocusNodeIds={onFocusNodeIds} />
+                ) : null}
                 {toolCalls.length > 0 ? (
                   <ToolActivityList toolCalls={toolCalls} toolResultsByCallId={toolResultsByCallId} />
                 ) : null}
@@ -655,6 +763,7 @@ function RuntimeConversation({
 function DemoConversation({
   suggestions,
   quickActions,
+  citationTargets,
   courseName,
   chapterName,
   activeNodeId,
@@ -670,7 +779,11 @@ function DemoConversation({
   onFocusNodeIds,
   onOpenEvidenceIds,
   onAppendBlackboardNotes,
-}: Omit<CopilotPanelProps, "dataMode" | "copilotMode"> & { quickActions: QuickAction[] }) {
+  onAddGraphNode,
+}: Omit<CopilotPanelProps, "dataMode" | "copilotMode" | "graphNodes"> & {
+  quickActions: QuickAction[];
+  citationTargets: CitationTarget[];
+}) {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<LocalChatMessage[]>([]);
   const [lastAppliedActionLabel, setLastAppliedActionLabel] = useState<string | null>(null);
@@ -764,6 +877,11 @@ function DemoConversation({
       case "append-blackboard":
         onAppendBlackboardNotes?.(action.notes);
         break;
+      case "add-node":
+        void onAddGraphNode?.(action.payload).then((response) => {
+          setLastAppliedActionLabel(`已添加节点：${response.node.label}`);
+        });
+        return;
       default:
         break;
     }
@@ -800,6 +918,9 @@ function DemoConversation({
           {messages.map((message) => (
             <div key={message.id} className="space-y-2">
               <MessageBubble role={message.role} content={message.content} />
+              {message.role === "assistant" ? (
+                <CitationButtons targets={citationTargets} onFocusNodeIds={onFocusNodeIds} />
+              ) : null}
               {message.role === "assistant" && message.actions?.length ? (
                 <div className="flex flex-wrap gap-2 pl-2">
                   {message.actions.map((action) => (
@@ -807,8 +928,9 @@ function DemoConversation({
                       key={`${message.id}-${action.label}`}
                       type="button"
                       onClick={() => handleAction(action)}
-                      className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium tracking-[0.02em] text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium tracking-[0.02em] text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
                     >
+                      {action.kind === "add-node" ? <PlusCircle className="size-3.5" /> : null}
                       {action.label}
                     </button>
                   ))}
@@ -834,6 +956,7 @@ function RuntimeCopilotBindings({
   workspaceSnapshot: {
     courseName: string;
     chapterName: string;
+    activeNodeId?: string;
     activeNodeLabel?: string;
     activeNodeSummary?: string;
     teachingMode: TeachingMode;
@@ -842,9 +965,15 @@ function RuntimeCopilotBindings({
     recentQuestions: string[];
   };
   evidenceSnapshot: Array<{
+    id: string;
     title: string;
     type: EvidenceRecord["type"];
     snippet: string;
+    relatedNodes: Array<{
+      id: string;
+      label: string;
+      type: KnowledgeGraphNodeType;
+    }>;
   }>;
   copilotInstructions: string;
 }) {
@@ -882,6 +1011,7 @@ export function CopilotPanel({
   activeNodeId,
   activeNodeLabel,
   activeNodeSummary,
+  graphNodes,
   teachingMode,
   blackboardNotes,
   evidenceItems,
@@ -893,11 +1023,13 @@ export function CopilotPanel({
   onFocusNodeIds,
   onOpenEvidenceIds,
   onAppendBlackboardNotes,
+  onAddGraphNode,
 }: CopilotPanelProps) {
   const workspaceSnapshot = useMemo(
     () => ({
       courseName,
       chapterName,
+      activeNodeId,
       activeNodeLabel,
       activeNodeSummary,
       teachingMode,
@@ -905,12 +1037,28 @@ export function CopilotPanel({
       blackboardNotes,
       recentQuestions,
     }),
-    [activeNodeLabel, activeNodeSummary, blackboardNotes, chapterName, courseName, dataMode, recentQuestions, teachingMode],
+    [activeNodeId, activeNodeLabel, activeNodeSummary, blackboardNotes, chapterName, courseName, dataMode, recentQuestions, teachingMode],
   );
 
+  const graphNodesById = useMemo(() => new Map(graphNodes.map((node) => [node.id, node])), [graphNodes]);
+
   const evidenceSnapshot = useMemo(
-    () => evidenceItems.slice(0, 4).map((item) => ({ title: item.title, type: item.type, snippet: item.snippet })),
-    [evidenceItems],
+    () => evidenceItems.slice(0, 4).map((item) => ({
+      id: item.id,
+      title: item.title,
+      type: item.type,
+      snippet: item.snippet,
+      relatedNodes: item.relatedNodeIds
+        .map((nodeId) => graphNodesById.get(nodeId))
+        .filter((node): node is KnowledgeGraphNode => Boolean(node))
+        .map((node) => ({ id: node.id, label: node.label, type: node.type })),
+    })),
+    [evidenceItems, graphNodesById],
+  );
+
+  const citationTargets = useMemo(
+    () => buildCitationTargets(evidenceItems, graphNodes),
+    [evidenceItems, graphNodes],
   );
 
   const copilotInstructions = useMemo(
@@ -920,7 +1068,9 @@ export function CopilotPanel({
         "Always answer in Simplified Chinese unless the user explicitly requests another language.",
         "Ground your response in the current course, chapter, active graph node, visible evidence cards, and blackboard notes.",
         "For normal teaching or explanation questions, answer directly in text and do not call frontend tools unless the user explicitly asks to manipulate the workspace.",
-        "If the user explicitly asks to switch teaching mode, focus graph nodes, highlight a path, open evidence cards, append blackboard notes, or change graph layout, use the available frontend tools.",
+        "If the user explicitly asks to switch teaching mode, focus graph nodes, highlight a path, open evidence cards, append blackboard notes, change graph layout, or add a supplemental graph node, use the available frontend tools.",
+        "When adding a graph node, prefer parentNodeId = activeNodeId unless the user names another parent. Use visible evidence ids only when they directly support the new node.",
+        "When referencing evidence, mention its title so the UI citation buttons remain meaningful.",
         "Whenever you use a frontend tool, include a short textual confirmation in the same answer and do not rely on a follow-up turn.",
         "Keep answers concise, teacher-facing, and operational.",
       ].join(" "),
@@ -1003,13 +1153,16 @@ export function CopilotPanel({
             <RuntimeConversation
               suggestions={suggestions}
               quickActions={quickActions}
+              citationTargets={citationTargets}
               voiceInputRequest={voiceInputRequest}
               onVoiceInputHandled={onVoiceInputHandled}
+              onFocusNodeIds={onFocusNodeIds}
             />
           ) : (
             <DemoConversation
               suggestions={suggestions}
               quickActions={quickActions}
+              citationTargets={citationTargets}
               voiceInputRequest={voiceInputRequest}
               onVoiceInputHandled={onVoiceInputHandled}
               recentQuestions={recentQuestions}
@@ -1025,6 +1178,7 @@ export function CopilotPanel({
               onFocusNodeIds={onFocusNodeIds}
               onOpenEvidenceIds={onOpenEvidenceIds}
               onAppendBlackboardNotes={onAppendBlackboardNotes}
+              onAddGraphNode={onAddGraphNode}
             />
           )}
         </div>

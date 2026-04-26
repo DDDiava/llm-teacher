@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AvatarFloatingDock } from "@/components/avatar/AvatarFloatingDock";
 import { BlackboardPanel } from "@/components/blackboard/BlackboardPanel";
@@ -12,8 +12,9 @@ import { FloatingEntryDock } from "@/components/workspace/FloatingEntryDock";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { WorkspaceToolBridge } from "@/components/workspace/WorkspaceToolBridge";
 import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
+import { createKnowledgeGraphNode } from "@/lib/api/teacher-api";
 import type { AvatarVoiceInputRequest } from "@/types/avatar";
-import type { KnowledgeSubgraphResponse } from "@/types/graph";
+import type { KnowledgeGraphNodeCreateRequest, KnowledgeGraphNodeCreateResponse, KnowledgeSubgraphResponse } from "@/types/graph";
 import type { CourseChapter, CourseDetail, CourseReaderPage, EvidenceRecord, TeachingMode, TeachingState } from "@/types/teaching";
 
 interface WorkspaceClientProps {
@@ -71,6 +72,7 @@ export function WorkspaceClient({
   dataMode,
   copilotMode,
 }: WorkspaceClientProps) {
+  const [currentSubgraph, setCurrentSubgraph] = useState(subgraph);
   const [isChatSidebarOpen, setIsChatSidebarOpen] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     teachingState.currentNodeId ?? subgraph.rootNodeIds[0] ?? subgraph.nodes[0]?.id ?? null,
@@ -82,6 +84,10 @@ export function WorkspaceClient({
   const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>("textbook");
   const [graphLayout, setGraphLayout] = useState<"force" | "dagre" | "radial">("force");
   const [voiceInputRequest, setVoiceInputRequest] = useState<AvatarVoiceInputRequest | null>(null);
+
+  useEffect(() => {
+    setCurrentSubgraph(subgraph);
+  }, [subgraph]);
 
   const graphHref = useMemo<Route>(() => {
     const params = new URLSearchParams();
@@ -103,8 +109,8 @@ export function WorkspaceClient({
   }, [graphLayout, highlightedNodeIds, selectedNodeId]);
 
   const selectedNode = useMemo(
-    () => subgraph.nodes.find((node) => node.id === selectedNodeId) ?? subgraph.nodes[0],
-    [selectedNodeId, subgraph.nodes],
+    () => currentSubgraph.nodes.find((node) => node.id === selectedNodeId) ?? currentSubgraph.nodes[0],
+    [currentSubgraph.nodes, selectedNodeId],
   );
 
   const activeChapterTitle = useMemo(() => {
@@ -121,10 +127,10 @@ export function WorkspaceClient({
 
   const chapterNodes = useMemo(
     () =>
-      subgraph.nodes.filter(
+      currentSubgraph.nodes.filter(
         (node) => node.chapterId === activeChapter.id || node.id === activeChapter.id,
       ),
-    [activeChapter.id, subgraph.nodes],
+    [activeChapter.id, currentSubgraph.nodes],
   );
 
   const currentTeachingSectionNodeId = useMemo(
@@ -187,6 +193,18 @@ export function WorkspaceClient({
     setBlackboardNotes((current) => Array.from(new Set([...current, ...notes])));
   };
 
+  const handleAddGraphNode = async (payload: KnowledgeGraphNodeCreateRequest): Promise<KnowledgeGraphNodeCreateResponse> => {
+    const parentNodeId = payload.parentNodeId ?? selectedNode?.id;
+    const response = await createKnowledgeGraphNode(course.id, {
+      ...payload,
+      parentNodeId,
+    });
+    setCurrentSubgraph(response.subgraph);
+    setSelectedNodeId(response.node.id);
+    setHighlightedNodeIds([parentNodeId, response.node.id].filter((nodeId): nodeId is string => Boolean(nodeId)));
+    return response;
+  };
+
   const openChatSidebar = () => {
     setIsChatSidebarOpen(true);
   };
@@ -215,6 +233,7 @@ export function WorkspaceClient({
           onOpenEvidenceIds={handleOpenEvidenceIds}
           onAppendBlackboardNotes={handleAppendBlackboardNotes}
           onSwitchGraphLayout={setGraphLayout}
+          onAddGraphNode={handleAddGraphNode}
         />
       ) : null}
 
@@ -264,6 +283,7 @@ export function WorkspaceClient({
             activeNodeId={selectedNode?.id}
             activeNodeLabel={selectedNode?.label}
             activeNodeSummary={selectedNode?.summary}
+            graphNodes={currentSubgraph.nodes}
             teachingMode={teachingMode}
             blackboardNotes={blackboardNotes}
             evidenceItems={copilotEvidenceItems}
@@ -275,6 +295,7 @@ export function WorkspaceClient({
             onFocusNodeIds={handleFocusNodeIds}
             onOpenEvidenceIds={handleOpenEvidenceIds}
             onAppendBlackboardNotes={handleAppendBlackboardNotes}
+            onAddGraphNode={handleAddGraphNode}
           />
         }
         isChatSidebarOpen={isChatSidebarOpen}

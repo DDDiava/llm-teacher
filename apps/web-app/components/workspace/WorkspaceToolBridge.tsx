@@ -2,6 +2,7 @@
 
 import { useFrontendTool } from "@copilotkit/react-core";
 
+import type { KnowledgeGraphEdgeType, KnowledgeGraphNodeCreateRequest, KnowledgeGraphNodeCreateResponse, KnowledgeGraphNodeType } from "@/types/graph";
 import type { TeachingMode } from "@/types/teaching";
 
 interface WorkspaceToolBridgeProps {
@@ -11,6 +12,7 @@ interface WorkspaceToolBridgeProps {
   onOpenEvidenceIds: (evidenceIds: string[]) => void;
   onAppendBlackboardNotes: (notes: string[]) => void;
   onSwitchGraphLayout: (layout: "force" | "dagre" | "radial") => void;
+  onAddGraphNode: (payload: KnowledgeGraphNodeCreateRequest) => Promise<KnowledgeGraphNodeCreateResponse>;
 }
 
 export function WorkspaceToolBridge({
@@ -20,6 +22,7 @@ export function WorkspaceToolBridge({
   onOpenEvidenceIds,
   onAppendBlackboardNotes,
   onSwitchGraphLayout,
+  onAddGraphNode,
 }: WorkspaceToolBridgeProps) {
   useFrontendTool({
     name: "setTeachingMode",
@@ -122,6 +125,57 @@ export function WorkspaceToolBridge({
     handler: async ({ layout }) => {
       onSwitchGraphLayout(layout);
       return `Graph layout switched to ${layout}.`;
+    },
+  });
+
+  useFrontendTool({
+    name: "addKnowledgeGraphNode",
+    description: "Add a teacher-approved supplemental node to the current knowledge graph and connect it to an existing parent node.",
+    followUp: false,
+    parameters: [
+      {
+        name: "label",
+        type: "string",
+        required: true,
+      },
+      {
+        name: "summary",
+        type: "string",
+        required: true,
+      },
+      {
+        name: "nodeType",
+        type: "string",
+        enum: ["knowledge", "example", "exercise", "misconception", "objective"],
+        required: true,
+      },
+      {
+        name: "parentNodeId",
+        type: "string",
+        required: false,
+      },
+      {
+        name: "relationType",
+        type: "string",
+        enum: ["contains", "prerequisite", "related_knowledge", "related_example", "related_exercise", "common_misconception", "supports_objective"],
+        required: false,
+      },
+      {
+        name: "evidenceIds",
+        type: "string[]",
+        required: false,
+      },
+    ],
+    handler: async ({ label, summary, nodeType, parentNodeId, relationType, evidenceIds }) => {
+      const response = await onAddGraphNode({
+        label,
+        summary,
+        type: nodeType as KnowledgeGraphNodeType,
+        parentNodeId: parentNodeId || undefined,
+        relationType: relationType ? relationType as KnowledgeGraphEdgeType : undefined,
+        evidenceIds: Array.isArray(evidenceIds) ? evidenceIds : [],
+      });
+      return `Added graph node ${response.node.label} (${response.node.id}).`;
     },
   });
 

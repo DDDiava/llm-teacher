@@ -35,6 +35,7 @@ export default function ForceGraph3DAdapter({
   const fgRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
+  const [showAllNodeLabels, setShowAllNodeLabels] = useState(false);
 
   // Update dimensions on resize
   useEffect(() => {
@@ -69,6 +70,11 @@ export default function ForceGraph3DAdapter({
   const [hoverNode, setHoverNode] = useState<any>(null);
   const [hoverLink, setHoverLink] = useState<any>(null);
   const [isEngineRunning, setIsEngineRunning] = useState(true);
+
+  const allLabelsDistanceThreshold = useMemo(() => {
+    const nodeCount = Math.max(graphData.nodes.length, 1);
+    return Math.max(220, Math.min(560, 220 + Math.sqrt(nodeCount) * 18));
+  }, [graphData.nodes.length]);
 
   const highlightNodes = useMemo(() => {
     const s = new Set<string>();
@@ -113,6 +119,22 @@ export default function ForceGraph3DAdapter({
     setHoverLink(link || null);
   }, []);
 
+  const updateAllLabelVisibility = useCallback(() => {
+    const camera = fgRef.current?.camera?.();
+    const controls = fgRef.current?.controls?.();
+    if (!camera) {
+      return;
+    }
+
+    const target = controls?.target instanceof THREE.Vector3 ? controls.target : new THREE.Vector3(0, 0, 0);
+    const cameraDistance = camera.position.distanceTo(target);
+    const shouldShowAllLabels = cameraDistance <= allLabelsDistanceThreshold;
+
+    setShowAllNodeLabels((current) => (
+      current === shouldShowAllLabels ? current : shouldShowAllLabels
+    ));
+  }, [allLabelsDistanceThreshold]);
+
   // Make 3D Object for nodes
   const createNodeObject = useCallback((node: any) => {
     const isSelected = selectedNodeId === node.id;
@@ -145,7 +167,7 @@ export default function ForceGraph3DAdapter({
     group.add(sphere);
 
     // Text Label floating above the Sphere
-    if (node.type === "course" || node.type === "chapter" || isSelected || isHighlighted || highlightNodes.size === 0) {
+    if (showAllNodeLabels || node.type === "course" || node.type === "chapter" || isSelected || isHighlighted || highlightNodes.size === 0) {
       const sprite = new SpriteText(node.label || "Untyped");
       sprite.color = "#334155"; // slate-700
       sprite.fontWeight = "bold";
@@ -154,22 +176,24 @@ export default function ForceGraph3DAdapter({
       sprite.borderRadius = 4;
       
       // Adjust text height and size
-      const textScale = Math.max(sphereRadius * 1.5, 8);
-      sprite.textHeight = Math.min(textScale, 8);
+      const textScale = showAllNodeLabels && !isSelected && !isHighlighted
+        ? Math.max(sphereRadius * 1.1, 5)
+        : Math.max(sphereRadius * 1.5, 8);
+      sprite.textHeight = Math.min(textScale, showAllNodeLabels ? 6 : 8);
       
       // Floating offset
       sprite.position.y = sphereRadius + 2 + (sprite.textHeight / 2);
       
       // Add slight alpha depending on highlight
       if (highlightNodes.size > 0 && !isHighlighted) {
-         sprite.color = "#94a3b8" // slate-400
-         sprite.backgroundColor = "rgba(255, 255, 255, 0.4)";
+         sprite.color = showAllNodeLabels ? "#64748b" : "#94a3b8"; // slate-500 / slate-400
+         sprite.backgroundColor = showAllNodeLabels ? "rgba(255, 255, 255, 0.72)" : "rgba(255, 255, 255, 0.4)";
       }
       group.add(sprite);
     }
 
     return group;
-  }, [highlightNodes, selectedNodeId]);
+  }, [highlightNodes, selectedNodeId, showAllNodeLabels]);
 
   // Adjust camera to fit nodes on load
   useEffect(() => {
@@ -183,6 +207,7 @@ export default function ForceGraph3DAdapter({
               controls.rotateSpeed = 3.0; // Responsive dragging
               controls.enableDamping = true; // Add smoothing
               controls.dampingFactor = 0.1;
+              controls.addEventListener?.("change", updateAllLabelVisibility);
           }
 
           // Add beautiful lights into the 3D scene manually just in case
@@ -203,9 +228,14 @@ export default function ForceGraph3DAdapter({
               // Only zoom to fit nodes that aren't flying away into infinity
               const validNodesContext = (node: any) => !isNaN(node.x) && !isNaN(node.y) && !isNaN(node.z);
               fgRef.current?.zoomToFit(600, 30, validNodesContext);
+              updateAllLabelVisibility();
           }, 600);
+
+          return () => {
+              controls?.removeEventListener?.("change", updateAllLabelVisibility);
+          };
       }
-  }, [graphData, layout]);
+  }, [graphData, layout, updateAllLabelVisibility]);
 
   // Make the graph zoom dynamically or focus on selected node
   useEffect(() => {

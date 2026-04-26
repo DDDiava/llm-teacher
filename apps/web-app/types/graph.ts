@@ -67,3 +67,18 @@ export interface KnowledgeNodeDetailResponse {
   recommendedEvidenceIds: string[];
   commonQuestions?: string[];
 }
+
+export interface KnowledgeGraphNodeCreateRequest {
+  label: string;
+  summary?: string;
+  type?: KnowledgeGraphNodeType;
+  parentNodeId?: string | null;
+  relationType?: KnowledgeGraphEdgeType | null;
+  evidenceIds?: string[];
+}
+
+export interface KnowledgeGraphNodeCreateResponse {
+  node: KnowledgeGraphNode;
+  edge?: KnowledgeGraphEdge | null;
+  subgraph: KnowledgeSubgraphResponse;
+}

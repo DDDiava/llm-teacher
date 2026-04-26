@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Query
 
 from app.api.response import success_response
-from app.services.graph_service import get_graph_overview, get_node_detail, get_subgraph
+from app.schemas.graph import KnowledgeGraphNodeCreateRequest
+from app.services.graph_service import add_graph_node, get_graph_overview, get_node_detail, get_subgraph
 
 router = APIRouter()
 
@@ -23,3 +24,8 @@ def graph_subgraph(
 @router.get("/graph/nodes/{node_id}")
 def graph_node_detail(node_id: str) -> dict:
     return success_response(get_node_detail(node_id).model_dump(mode="json", by_alias=True))
+
+
+@router.post("/courses/{course_id}/graph/nodes")
+def graph_node_create(course_id: str, payload: KnowledgeGraphNodeCreateRequest) -> dict:
+    return success_response(add_graph_node(course_id, payload).model_dump(mode="json", by_alias=True))

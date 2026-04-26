@@ -77,3 +77,18 @@ class KnowledgeNodeDetailResponse(CamelModel):
     objective_ids: list[str]
     recommended_evidence_ids: list[str]
     common_questions: list[str] = Field(default_factory=list)
+
+
+class KnowledgeGraphNodeCreateRequest(CamelModel):
+    label: str = Field(min_length=1, max_length=120)
+    summary: str = Field(default="", max_length=1000)
+    type: KnowledgeGraphNodeType = "knowledge"
+    parent_node_id: str | None = None
+    relation_type: KnowledgeGraphEdgeType | None = None
+    evidence_ids: list[str] = Field(default_factory=list, max_length=8)
+
+
+class KnowledgeGraphNodeCreateResponse(CamelModel):
+    node: KnowledgeGraphNode
+    edge: KnowledgeGraphEdge | None = None
+    subgraph: KnowledgeSubgraphResponse

@@ -1,5 +1,7 @@
 import type {
   KnowledgeGraphOverview,
+  KnowledgeGraphNodeCreateRequest,
+  KnowledgeGraphNodeCreateResponse,
   KnowledgeNodeDetailResponse,
   KnowledgeSubgraphResponse,
 } from "@/types/graph";
@@ -108,6 +110,16 @@ export function getSubgraph(courseId: string, nodeId?: string, depth?: number) {
 
 export function getNodeDetail(nodeId: string) {
   return teacherApiFetch<KnowledgeNodeDetailResponse>(`/api/v1/graph/nodes/${nodeId}`);
+}
+
+export function createKnowledgeGraphNode(courseId: string, payload: KnowledgeGraphNodeCreateRequest) {
+  return teacherApiRequest<KnowledgeGraphNodeCreateResponse>(`/api/v1/courses/${courseId}/graph/nodes`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
 }
 
 export function searchEvidence(courseId: string, nodeId?: string) {
